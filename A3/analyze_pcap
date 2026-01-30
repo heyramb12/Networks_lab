@@ -1,0 +1,86 @@
+import pyshark
+import matplotlib.pyplot as plt
+
+# List of (file size, PCAP file path)
+file_data = [
+    (2, 'tcp_capture.pcap'), 
+    (11, 'tcp_capture_1.pcap'), 
+    (6, 'tcp_capture_2.pcap'),  
+    (200, 'tcp_capture_3.pcap'),  
+    (500, 'tcp_capture_4.pcap'),  
+]
+
+
+server_port = 20000
+
+
+results = []
+
+
+def analyze_pcap(pcap_file, port):
+  
+    cap = pyshark.FileCapture(pcap_file, display_filter=f"tcp.port == {port}")
+    packet_count = 0
+    start_time = None
+    end_time = None
+
+    for packet in cap:
+       
+        if hasattr(packet.tcp, 'payload'):
+            packet_count += 1
+
+            if start_time is None:
+                start_time = float(packet.sniff_timestamp)  
+            end_time = float(packet.sniff_timestamp)  
+
+    cap.close()
+
+    # Calculate total time (end - start)
+    total_time = end_time - start_time if start_time and end_time else 0
+    return packet_count, total_time
+
+
+def analyze_multiple_pcap(file_data, port):
+    """
+    Process multiple PCAP files and collect results for plotting.
+    """
+    for file_size, pcap_file in file_data:
+        print(f"Analyzing {pcap_file} for file size: {file_size} KB")
+        try:
+            num_packets, total_time = analyze_pcap(pcap_file, port)
+            results.append((file_size, num_packets, total_time))
+        except Exception as e:
+            print(f"Error analyzing {pcap_file}: {e}")
+
+
+
+analyze_multiple_pcap(file_data, server_port)
+
+print("\nFile Size (KB) vs Number of Packets and Total Time:")
+for size, packets, time in results:
+    print(f"{size} KB: {packets} packets, {time:.4f} seconds")
+
+
+file_sizes = [x[0] for x in results]
+packet_counts = [x[1] for x in results]
+transfer_times = [x[2] for x in results]
+
+
+plt.figure(figsize=(10, 6))
+plt.plot(file_sizes, packet_counts, marker='o', color='b', label='Packets Exchanged')
+plt.title('File Size vs Number of Packets')
+plt.xlabel('File Size (KB)')
+plt.ylabel('Number of Packets')
+plt.grid(True)
+plt.legend()
+plt.show()
+
+
+plt.figure(figsize=(10, 6))
+plt.plot(file_sizes, transfer_times, marker='o', color='r', label='Time Taken (s)')
+plt.title('File Size vs Time Taken')
+plt.xlabel('File Size (KB)')
+plt.ylabel('Time Taken (s)')
+plt.grid(True)
+plt.legend()
+plt.show()

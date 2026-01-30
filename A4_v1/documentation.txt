@@ -1,0 +1,115 @@
+﻿=============================================================================
+                Computer Networks Assignment #4 (Final)
+                           Documentation
+
+Name:          Heyramb Agrawal  
+Roll number:   22CS30030  
+=============================================================================
+
+Results:
+Average number of transmissions per message for different values of *p* (message dropping probability):
+
+| p  | Average Transmissions per Message |
+
+| 0.05 | 1.445652 |
+| 0.10 | 1.626812 |
+| 0.15 | 1.695652 |
+| 0.20 | 1.836957 |
+| 0.25 | 2.815217 |
+| 0.30 | 2.326087 |
+| 0.35 | 2.826087 |
+| 0.40 | 3.168675 |
+| 0.45 | 3.467219 |
+| 0.50 | 3.874367 |
+
+Data Structures and Their Fields
+
+1. MessageHeader
+   - msg_type (char): Type of message ('D' for Data, 'A' for Acknowledgment, 'P' for Probe).
+   - seq_no (int): Sequence number of the message.
+
+2. Message
+   - header (MessageHeader): The message header.
+   - msg (char[MAX_MSG_SIZE]): The actual message content.
+
+3. send_msg (Sender Buffer Entry)
+   - ack_no (int): Acknowledgment number (-1 if acknowledged).
+   - time(time_t): Timestamp of sending.
+   - sent (int): Whether the message has been sent.
+   - message (Message): The actual message.
+
+4. recv_msg (Receiver Buffer Entry)
+   - ack_no (int): Acknowledgment number.
+   - message (char[MAX_MSG_SIZE]): The received message content.
+
+5. swnd (Sender Window)
+   - window_size (int): Current size of the sender window.
+   - window_start_index (int): Index of the first unacknowledged message.
+   - last_seq_no (int): Last used sequence number.
+   - send_buff (send_msg[SENDER_MSG_BUFFER]): Array for sender buffer.
+
+6. rwnd (Receiver Window)
+   - window_size (int): Size of the receiver window.
+   - index_to_read (int): Next read position.
+   - next_seq_no (int): Expected next sequence number.
+   - index_to_write (int): Write position in buffer.
+   - nospace (int): Indicates whether buffer is full.
+   - recv_buff (recv_msg[RECEIVER_MSG_BUFFER]): Receiver buffer.
+
+7. KTPSocketEntry (Shared Memory Socket Entry)
+   - socket_alloted (int): Whether this entry is in use.
+   - process_id (pid_t): Process ID of the owner.
+   - udp_socket_id (int): UDP socket descriptor.
+   - destination_addr (struct sockaddr_in): Destination address.
+   - send_window (swnd): Sender’s sliding window.
+   - recv_window (rwnd): Receiver’s sliding window.
+
+8. SOCK_INFO
+   - sock_id (int): Socket descriptor.
+   - IP (unsigned long): IP address.
+   - port (unsigned short): Port number.
+   - errno_val (int): Error status.
+
+ 9. Persistence_Timer_ (Handles ACK Deadlocks)
+   - flag (int): Number of timeouts.
+   - last_time (time_t): Last time an ACK with window size 0 was received.
+   - ack_seq_no (int): Sequence number of ACK with window 0.
+
+---
+
+ Functions and Their Purpose
+
+ Functions in ksocket.c
+1. int dropMessage(float p)
+   - Randomly drops messages based on probability p.
+2. void cleanup(...)
+   - Cleans up shared memory and semaphores.
+3. int ktp_socket(int domain, int type, int protocol)
+   - Creates a KTP socket, initializes shared memory, and registers the socket.
+4. int ktp_bind(int sockfd, unsigned long src_ip, unsigned short src_port, unsigned long dest_ip, unsigned short dest_port)
+   - Binds a KTP socket to specific addresses and ports.
+5. ssize_t ktp_sendto(int sockfd, const void *buf, size_t len, int flags, const struct sockaddr *dest_address, socklen_t addrlen)
+   - Adds a message to the send buffer and assigns a sequence number.
+6. ssize_t ktp_recvfrom(int sockfd, void *buf, size_t len, int flags, struct sockaddr *src_addr, socklen_t *addrlen)
+   - Retrieves a message from the receive buffer.
+7. int ktp_close(int sockfd)
+   - Closes the KTP socket after ensuring all messages are transmitted.
+
+
+
+ Functions in initksocket.c
+1. void cleanup_on_exit()
+   - Cleans shared memory and semaphores on process termination.
+2. void signal_handler(int signum)
+   - Handles SIGINT to clean up resources.
+3. void *thread_R()
+   - Listens for incoming messages and sends ACKs using select().
+4. void *thread_S()
+   - Manages retransmissions and persistence timer-based probes.
+5. void *thread_G()
+   - Cleans up socket entries if a process using the socket terminates.
+6. int main()
+   - Initializes shared memory, starts worker threads (thread_R, thread_S, thread_G), and processes ktp_socket() and ktp_bind() calls.
+
+
+
